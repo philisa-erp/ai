@@ -86,10 +86,41 @@ class TestAiScope(TransactionCase):
         self.assertNotIn(self.group_system.id, self._groups(self._ai_env(scope)))
 
     def test_what_the_caller_sends_is_only_ids(self):
-        env = self.env(user=self.user)
-        for garbage in ("x", [True, "1", None, -1], {"a": 1}, 3.5):
-            env = env(context=dict(env.context, ai_call=True, ai_scope_ids=garbage))
-            self.assertEqual(env["ai.scope"]._forced(), self.Scope)
+        first = self._scope()
+        second = self._scope()
+        scope_model = self.Scope.with_user(self.user)
+        for ids, expected in (
+            (None, ()),
+            (False, ()),
+            ([], ()),
+            ((), ()),
+            ([second.id, first.id, second.id], (first.id, second.id)),
+            ((second.id, first.id), (first.id, second.id)),
+        ):
+            with self.subTest(ids=ids):
+                scoped = scope_model.with_context(ai_call=True, ai_scope_ids=ids)
+                self.assertEqual(scoped._scope_ids(), expected)
+        for ids in (
+            "x",
+            {"a": 1},
+            {first.id},
+            first,
+            3.5,
+            0,
+            True,
+            [True],
+            ["1"],
+            [None],
+            [0],
+            [-1],
+            [first.id, "1"],
+            (first.id, 0),
+        ):
+            with self.subTest(ids=ids):
+                scoped = scope_model.with_context(ai_call=True, ai_scope_ids=ids)
+                with self.assertRaises(AccessError):
+                    scoped._forced()
+                self.assertEqual(scoped.with_context(ai_call=False)._scope_ids(), ())
 
     # --- record rules -------------------------------------------------------
 

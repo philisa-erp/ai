@@ -74,9 +74,18 @@ class AiScope(models.Model):
     def _scope_ids(self):
         """Return the canonical IDs for the access cache and scope lookup."""
         ids = self.env.context.get("ai_scope_ids")
-        if not isinstance(ids, list | tuple):
+        if ids is None or ids is False:
             return ()
-        return tuple(sorted({i for i in ids if type(i) is int and i > 0}))
+        valid = isinstance(ids, list | tuple) and all(
+            type(scope_id) is int and scope_id > 0 for scope_id in ids
+        )
+        if not valid:
+            if self.env.context.get("ai_call"):
+                raise AccessError(
+                    self.env._("The AI scopes of this call are not valid.")
+                )
+            return ()
+        return tuple(sorted(set(ids)))
 
     @api.model
     def _forced(self):
@@ -210,9 +219,12 @@ class AiScope(models.Model):
 
     @api.model
     def _clear_caches(self):
-        """The caches of access and menus are keyed on the groups themselves, so they
-        follow a scope that changes. The one of the record rules is keyed on the ids
-        of the scopes, not on what they say."""
+        """Invalidate caches after scopes are created, updated, or deleted.
+
+        Record-rule cache keys include scope IDs, so a change to the same scope
+        needs invalidation. Other ORM caches can depend indirectly on groups.
+        Menu visibility, for example, is cached by user, debug mode and language.
+        """
         self.env.invalidate_all()
         self.env.transaction.invalidate_access_cache()
         self.env.transaction.invalidate_ormcache()

@@ -138,10 +138,13 @@ class TestAiContext(TransactionCase):
                 env["res.users"].check_access("write")
 
     def test_ormcache_keyed_by_user_does_not_read_the_groups(self):
-        """A cache keyed by the user alone that reads the groups of the user would
-        serve one answer to the person and to an AI call. Fail on a new one, so it
-        gets its own cache, as ``ir.access`` has. The one of ``ir.access`` is
-        keyed by the context too, where ``ai_tool`` adds the key of an AI call."""
+        """Flag direct group reads in inspectable UID-keyed ORM caches.
+
+        This scan only looks for _get_group_ids and all_group_ids in the cached
+        method's own source. Indirect reads through has_group, ORM searches, or
+        methods such as menu visibility are outside its coverage. In ir.access,
+        the context in the cache key includes the AI call marker and scope IDs.
+        """
         keyed_by_user = []
         for model in self.env.registry.values():
             for name in dir(model):

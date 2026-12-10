@@ -104,3 +104,13 @@ An excluded group (`groups="!x"`) is looked up in the groups of the person.
 
 A caller can narrow a call with scopes by putting their ids in the context key `ai_scope_ids`.
 The key only narrows: it never gives what the person does not have.
+
+Pass a list or tuple of positive integer IDs. Under an AI call a malformed
+value raises an access error. An absent key, an empty sequence, or an explicit
+empty value (None or False) leaves the call without additional scopes.
+
+Keep a closed list of methods callable under ai_call and review the access and
+cache dependencies of each method before adding it. Some ORM caches, such as
+the menu cache, can depend indirectly on groups while sharing a key between AI
+calls and ordinary requests. The cache regression test detects direct group
+reads in certain caches. The closed list is the control for indirect dependencies.
